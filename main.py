@@ -125,10 +125,20 @@ class MathUtils:
         return (x, y)
 
 class Screen:
-    def __init__(self, width=80, height=40):
-        self.width = width
-        self.height = height
-        self.framebuffer = [[' ' for _ in range(width)] for _ in range(height)]
+    def __init__(self, width=None, height=None):
+        if width is None or height is None:
+            try:
+                size = os.get_terminal_size()
+                self.width = size.columns
+                self.height = size.lines - 1
+            except OSError:
+                self.width = 80
+                self.height = 40
+        else:
+            self.width = width
+            self.height = height
+            
+        self.framebuffer = [[' ' for _ in range(self.width)] for _ in range(self.height)]
 
     def clear_buffer(self):
         self.framebuffer = [[' ' for _ in range(self.width)] for _ in range(self.height)]
@@ -206,7 +216,7 @@ if __name__ == "__main__":
     if os.name == 'nt':
         os.system('')
         
-    screen = Screen(width=80, height=40)
+    screen = Screen()
     
     cube = Cube()
     cube.color = Colors.CYAN
