@@ -2,6 +2,8 @@ import os
 import math
 import time
 
+ASCII_CHARS = " .,-~:;=!*#$@"
+
 class Colors:
     RED = '\033[91m'
     GREEN = '\033[92m'
@@ -180,6 +182,11 @@ class Renderer:
         self.screen = screen
         self.fov = 40
         self.viewer_distance = 5
+
+    def get_shade_char(self, brightness):
+        brightness = max(0.0, min(1.0, brightness))
+        index = int(brightness * (len(ASCII_CHARS) - 1))
+        return ASCII_CHARS[index]
 
     def render_mesh(self, mesh):
         rotated_vertices = []
