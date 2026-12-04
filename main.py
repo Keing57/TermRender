@@ -124,7 +124,7 @@ class MathUtils:
             
         x = int((vector.x * fov) / z_dist + screen_width / 2)
         y = int((vector.y * fov) / z_dist + screen_height / 2)
-        return (x, y)
+        return (x, y, z_dist)
 
 class Screen:
     def __init__(self, width=None, height=None):
@@ -141,41 +141,57 @@ class Screen:
             self.height = height
             
         self.framebuffer = [[' ' for _ in range(self.width)] for _ in range(self.height)]
+        self.z_buffer = [[float('inf') for _ in range(self.width)] for _ in range(self.height)]
 
     def clear_buffer(self):
         self.framebuffer = [[' ' for _ in range(self.width)] for _ in range(self.height)]
+        self.z_buffer = [[float('inf') for _ in range(self.width)] for _ in range(self.height)]
 
     def draw(self):
         clear_screen()
         frame = '\n'.join([''.join(row) for row in self.framebuffer])
         print(frame, end='')
         
-    def set_pixel(self, x, y, char):
+    def set_pixel(self, x, y, z, char):
         x, y = int(x), int(y)
         if 0 <= x < self.width and 0 <= y < self.height:
-            self.framebuffer[y][x] = char
+            if z < self.z_buffer[y][x]:
+                self.z_buffer[y][x] = z
+                self.framebuffer[y][x] = char
 
-    def draw_line(self, x0, y0, x1, y1, char, color=''):
+    def draw_line(self, x0, y0, z0, x1, y1, z1, char, color=''):
         colored_char = f"{color}{char}{Colors.RESET}" if color else char
         
-        x0, y0, x1, y1 = int(x0), int(y0), int(x1), int(y1)
-        dx = abs(x1 - x0)
-        dy = abs(y1 - y0)
-        sx = 1 if x0 < x1 else -1
-        sy = 1 if y0 < y1 else -1
+        x0_int, y0_int, x1_int, y1_int = int(x0), int(y0), int(x1), int(y1)
+        dx = abs(x1_int - x0_int)
+        dy = abs(y1_int - y0_int)
+        
+        total_dist = math.sqrt(dx*dx + dy*dy)
+        if total_dist == 0:
+            self.set_pixel(x0_int, y0_int, z0, colored_char)
+            return
+
+        sx = 1 if x0_int < x1_int else -1
+        sy = 1 if y0_int < y1_int else -1
         err = dx - dy
 
+        curr_x, curr_y = x0_int, y0_int
+
         while True:
-            self.set_pixel(x0, y0, colored_char)
-            if x0 == x1 and y0 == y1:
+            curr_dist = math.sqrt((curr_x - x0_int)**2 + (curr_y - y0_int)**2)
+            t = curr_dist / total_dist
+            z = z0 + (z1 - z0) * t
+            
+            self.set_pixel(curr_x, curr_y, z, colored_char)
+            if curr_x == x1_int and curr_y == y1_int:
                 break
             e2 = 2 * err
             if e2 > -dy:
                 err -= dy
-                x0 += sx
+                curr_x += sx
             if e2 < dx:
                 err += dx
-                y0 += sy
+                curr_y += sy
 
 class Renderer:
     def __init__(self, screen):
@@ -209,9 +225,9 @@ class Renderer:
             
         for edge in mesh.edges:
             v1_idx, v2_idx = edge
-            x0, y0 = rotated_vertices[v1_idx]
-            x1, y1 = rotated_vertices[v2_idx]
-            self.screen.draw_line(x0, y0, x1, y1, '#', color=mesh.color)
+            x0, y0, z0 = rotated_vertices[v1_idx]
+            x1, y1, z1 = rotated_vertices[v2_idx]
+            self.screen.draw_line(x0, y0, z0, x1, y1, z1, '#', color=mesh.color)
 
 def clear_screen():
     if os.name == 'nt':
